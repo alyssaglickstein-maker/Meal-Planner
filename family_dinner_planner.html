@@ -1,0 +1,562 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Family Dinner Planner</title>
+<style>
+  :root { --bg:#fdf8f3; --card:#ffffff; --ink:#2d2a26; --muted:#7a7268; --accent:#e4572e; --accent2:#f3a712; --line:#eadfd3; }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) { --bg:#1d1b19; --card:#2a2723; --ink:#f4eee7; --muted:#a79d91; --accent:#ff7a4d; --accent2:#f7b733; --line:#3d3832; }
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background:var(--bg); color:var(--ink); line-height:1.5; }
+  header { padding:24px 20px 8px; max-width:1100px; margin:auto; }
+  h1 { margin:0; font-size:1.8rem; }
+  h1 span { color:var(--accent); }
+  .sub { color:var(--muted); margin:4px 0 0; }
+  main { max-width:1100px; margin:auto; padding:16px 20px 60px; display:grid; gap:20px; grid-template-columns: 1fr; }
+  @media (min-width: 860px) { main { grid-template-columns: 360px 1fr; } }
+  .panel { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:18px; }
+  h2 { margin:0 0 12px; font-size:1.1rem; }
+  label { display:block; font-size:.9rem; color:var(--muted); margin:14px 0 4px; }
+  input[type=number] { width:100%; padding:10px 12px; border-radius:10px; border:1px solid var(--line); background:var(--bg); color:var(--ink); font-size:.95rem; }
+  .picker { position:relative; }
+  .picker input { width:100%; padding:10px 12px; border-radius:10px; border:1px solid var(--line); background:var(--bg); color:var(--ink); font-size:.95rem; }
+  .dropdown { position:absolute; left:0; right:0; top:100%; margin-top:4px; background:var(--card); border:1px solid var(--line); border-radius:10px; max-height:220px; overflow:auto; box-shadow:0 8px 20px rgba(0,0,0,.12); z-index:5; display:none; }
+  .dropdown.open { display:block; }
+  .dropdown div { padding:8px 12px; cursor:pointer; font-size:.92rem; }
+  .dropdown div:hover, .dropdown div.active { background:var(--accent2); color:#222; }
+  .dropdown .new { color:var(--muted); font-style:italic; }
+  .selected { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; min-height:4px; }
+  .chip { border:1px solid var(--line); background:var(--bg); color:var(--ink); padding:5px 10px; border-radius:999px; cursor:pointer; font-size:.85rem; user-select:none; display:inline-flex; align-items:center; gap:6px; }
+  .chip.on { background:var(--accent); border-color:var(--accent); color:#fff; }
+  .chip.like { border-color:#3c9d5d; }
+  .chip.dislike { border-color:#c0392b; text-decoration:line-through; }
+  .chip .rm { background:none; border:none; color:inherit; cursor:pointer; font-size:.95rem; padding:0; line-height:1; opacity:.7; }
+  .btn { background:var(--accent); color:#fff; border:none; padding:11px 16px; border-radius:10px; font-weight:600; cursor:pointer; width:100%; margin-top:12px; font-size:.95rem; }
+  .btn.alt { background:transparent; color:var(--accent); border:1px solid var(--accent); }
+  .btn:hover { filter:brightness(1.05); }
+  .hint { font-size:.8rem; color:var(--muted); margin-top:6px; }
+  .grid { display:grid; gap:14px; grid-template-columns: 1fr; }
+  @media (min-width: 560px) { .grid { grid-template-columns: 1fr 1fr; } }
+  .meal { border:1px solid var(--line); border-radius:14px; padding:14px; background:var(--bg); cursor:pointer; transition:transform .1s; }
+  .meal:hover { transform: translateY(-2px); }
+  .meal h3 { margin:0 0 6px; font-size:1rem; }
+  .meta { font-size:.8rem; color:var(--muted); }
+  .tag { display:inline-block; font-size:.72rem; padding:2px 8px; border-radius:999px; background:var(--accent2); color:#222; margin:6px 4px 0 0; }
+  .empty { color:var(--muted); font-style:italic; padding:20px 0; }
+  .week { display:grid; gap:8px; }
+  .day { display:flex; justify-content:space-between; align-items:center; gap:8px; padding:10px 12px; border:1px solid var(--line); border-radius:10px; background:var(--bg); }
+  .day b { min-width:44px; color:var(--accent); }
+  .day .name { flex:1; cursor:pointer; }
+  .x { background:none; border:none; color:var(--muted); cursor:pointer; font-size:1.1rem; }
+  ul.groc { columns:2; padding-left:18px; margin:8px 0 0; }
+  ul.groc li { margin-bottom:4px; break-inside:avoid; }
+  .modal { position:fixed; inset:0; background:rgba(0,0,0,.5); display:none; align-items:center; justify-content:center; padding:20px; z-index:10; }
+  .modal.open { display:flex; }
+  .modal .box { background:var(--card); color:var(--ink); max-width:560px; width:100%; max-height:85vh; overflow:auto; border-radius:16px; padding:22px; }
+  .modal ol, .modal ul { padding-left:20px; }
+  .close { float:right; background:none; border:none; font-size:1.4rem; cursor:pointer; color:var(--muted); }
+  .warn { font-size:.8rem; color:var(--muted); border-top:1px solid var(--line); margin-top:12px; padding-top:8px; }
+  .actions { display:flex; flex-wrap:wrap; gap:6px; margin-top:10px; }
+  .mini { font-size:.78rem; padding:4px 10px; border-radius:999px; border:1px solid var(--accent); background:transparent; color:var(--accent); cursor:pointer; }
+  .mini.on { background:var(--accent); color:#fff; }
+  .row-head { display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:12px; }
+  .row-head h2 { margin:0; }
+  .saved-list { display:grid; gap:6px; }
+  .saved-item { display:flex; justify-content:space-between; align-items:center; gap:8px; padding:8px 10px; border:1px solid var(--line); border-radius:10px; background:var(--bg); }
+  .saved-item span { cursor:pointer; flex:1; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Family <span>Dinner</span> Planner</h1>
+  <p class="sub">Tell it who's eating. Get dinner ideas that fit everyone.</p>
+</header>
+
+<main>
+  <section class="panel">
+    <h2>Who's at the table?</h2>
+
+    <label for="people">How many people?</label>
+    <input type="number" id="people" min="1" max="20" value="4">
+
+    <label>What are you in the mood for? (pick any)</label>
+    <div class="selected" id="styles"></div>
+    <div class="hint">Only meals matching every style you pick will show.</div>
+
+    <label>Foods we like</label>
+    <div class="picker">
+      <input type="text" data-kind="like" placeholder="Type to search, e.g. chicken" autocomplete="off">
+      <div class="dropdown"></div>
+    </div>
+    <div class="selected" id="likeChips"></div>
+    <div class="hint">Matching meals move to the top.</div>
+
+    <label>Foods we don't like</label>
+    <div class="picker">
+      <input type="text" data-kind="dislike" placeholder="Type to search, e.g. mushroom" autocomplete="off">
+      <div class="dropdown"></div>
+    </div>
+    <div class="selected" id="dislikeChips"></div>
+    <div class="hint">Meals containing these are hidden.</div>
+
+    <label>Allergies (click to select)</label>
+    <div class="selected" id="allergens"></div>
+    <div class="hint">Meals with these are hidden. Always check labels on packaged ingredients, since cross-contamination can happen.</div>
+
+    <button class="btn" id="suggest">Suggest 3 dinners</button>
+    <button class="btn alt" id="plan">Plan my week (7 dinners)</button>
+  </section>
+
+  <div style="display:grid; gap:20px; align-content:start;">
+    <section class="panel">
+      <div class="row-head"><h2>Suggestions</h2><button class="mini" id="refresh">↻ Refresh</button></div>
+      <div class="grid" id="suggestions"><div class="empty">Set your preferences, then hit "Suggest 3 dinners."</div></div>
+    </section>
+
+    <section class="panel">
+      <h2>This week's plan</h2>
+      <div class="week" id="week"><div class="empty">Click "Plan my week" to fill in seven dinners. Use ↻ to swap any day.</div></div>
+      <div id="groc-wrap" style="display:none; margin-top:16px;">
+        <h2>Grocery list</h2>
+        <ul class="groc" id="groc"></ul>
+      </div>
+    </section>
+    <section class="panel">
+      <h2>Family folders</h2>
+      <div class="selected" id="memberChips"></div>
+      <div class="hint">Pick whose folder you're saving to. The ♥ and ⏱ buttons on recipes save to that folder.</div>
+      <h2 style="margin-top:16px" id="folderTitle"></h2>
+      <h3 style="font-size:.95rem; margin:12px 0 6px">♥ Favorites</h3>
+      <div class="saved-list" id="favList"></div>
+      <h3 style="font-size:.95rem; margin:14px 0 6px">⏱ Try later</h3>
+      <div class="saved-list" id="laterList"></div>
+    </section>
+  </div>
+</main>
+
+<div class="modal" id="modal">
+  <div class="box">
+    <button class="close" id="closeModal" aria-label="Close">&times;</button>
+    <div id="recipeBody"></div>
+  </div>
+</div>
+
+<script>
+const ALLERGENS = ["gluten","dairy","nuts","eggs","soy","fish","shellfish"];
+
+// Ingredients written as [name, amount for 4 servings, unit]. Unit "" means a count.
+const RECIPES = [
+  { id:1, name:"Sheet-Pan Chicken Fajitas", time:30, allergens:["gluten"], tags:["mexican","quick"],
+    ingredients:[["chicken breast",1.5,"lb"],["bell pepper",2,""],["onion",1,""],["flour tortillas",8,""],["lime",1,""],["cumin",1,"tsp"],["chili powder",1,"tsp"],["olive oil",2,"tbsp"],["salt",0.5,"tsp"]],
+    steps:["Heat oven to 425°F. Slice chicken, peppers, and onion into strips.","Toss chicken and vegetables with oil, lime juice, cumin, chili powder, and salt.","Spread on a sheet pan and roast 20 to 25 minutes, until chicken reaches 165°F.","Warm tortillas and serve with the fajita mix."] },
+  { id:2, name:"Spaghetti with Meat Sauce", time:45, allergens:["gluten","dairy"], tags:["italian","comfort"],
+    ingredients:[["spaghetti",1,"lb"],["ground beef",1,"lb"],["tomato sauce",24,"oz"],["onion",1,""],["garlic",3,"cloves"],["parmesan",0.5,"cup"],["olive oil",1,"tbsp"],["italian seasoning",1,"tsp"],["salt",0.5,"tsp"]],
+    steps:["Brown the ground beef with diced onion and garlic. Drain the fat.","Stir in tomato sauce and italian seasoning. Simmer 20 minutes.","Cook spaghetti in salted water until al dente. Drain.","Serve sauce over pasta, topped with parmesan."] },
+  { id:3, name:"Veggie Fried Rice with Egg", time:25, allergens:["eggs","soy"], tags:["asian","quick","leftovers"],
+    ingredients:[["cooked rice",4,"cups"],["egg",4,""],["frozen peas",1,"cup"],["carrot",2,""],["green onion",3,""],["soy sauce",3,"tbsp"],["garlic",2,"cloves"],["vegetable oil",2,"tbsp"]],
+    steps:["Use day-old rice if you have it. Break it up with your hands.","Scramble eggs in a hot oiled pan and set aside.","Stir-fry diced carrot and garlic for 2 minutes. Add peas.","Add rice and soy sauce, toss until hot, then fold in egg and green onion."] },
+  { id:4, name:"Lemon Garlic Baked Salmon", time:25, allergens:["fish"], tags:["healthy","seafood"],
+    ingredients:[["salmon fillet",1.5,"lb"],["asparagus",1,"lb"],["lemon",1,""],["garlic",3,"cloves"],["olive oil",2,"tbsp"],["salt",0.5,"tsp"],["black pepper",0.25,"tsp"]],
+    steps:["Heat oven to 400°F. Place salmon and asparagus on a lined sheet pan.","Drizzle with oil, minced garlic, lemon slices, salt, and pepper.","Bake 12 to 15 minutes, until salmon flakes easily."] },
+  { id:5, name:"Chicken Tacos", time:30, allergens:["dairy"], tags:["mexican","quick"],
+    ingredients:[["chicken thighs",1.5,"lb"],["corn tortillas",12,""],["lettuce",2,"cups"],["tomato",2,""],["cheddar cheese",1,"cup"],["sour cream",0.5,"cup"],["lime",1,""],["cumin",1,"tsp"],["salt",0.5,"tsp"]],
+    steps:["Season chicken with cumin, salt, and lime juice.","Cook in a skillet 6 to 8 minutes per side, until done. Slice.","Warm tortillas and fill with chicken, lettuce, tomato, and cheese.","Top with sour cream and extra lime."] },
+  { id:6, name:"Homemade Margherita Pizza", time:60, allergens:["gluten","dairy"], tags:["italian","fun"],
+    ingredients:[["pizza dough",1,"lb"],["tomato sauce",0.75,"cup"],["mozzarella",8,"oz"],["fresh basil",10,"leaves"],["olive oil",1,"tbsp"],["garlic",1,"clove"]],
+    steps:["Heat oven as high as it goes, with a pizza stone or sheet pan inside.","Stretch dough into a round on floured parchment.","Spread a thin layer of sauce, add torn mozzarella, and drizzle with oil.","Bake 8 to 12 minutes until golden. Top with fresh basil."] },
+  { id:7, name:"Turkey Chili", time:50, allergens:[], tags:["comfort","make-ahead"],
+    ingredients:[["ground turkey",1,"lb"],["kidney beans",15,"oz can"],["diced tomatoes",28,"oz can"],["onion",1,""],["bell pepper",1,""],["chili powder",2,"tbsp"],["cumin",1,"tsp"],["garlic",2,"cloves"],["salt",1,"tsp"]],
+    steps:["Brown turkey with onion, pepper, and garlic.","Add tomatoes, drained beans, chili powder, cumin, and salt.","Simmer 30 minutes. Taste and adjust seasoning."] },
+  { id:8, name:"Lemon Garlic Shrimp Pasta", time:25, allergens:["gluten","dairy","shellfish"], tags:["italian","seafood","quick"],
+    ingredients:[["linguine",1,"lb"],["shrimp",1,"lb"],["garlic",4,"cloves"],["lemon",1,""],["butter",3,"tbsp"],["parmesan",0.5,"cup"],["parsley",0.25,"cup"],["olive oil",2,"tbsp"],["red pepper flakes",0.25,"tsp"]],
+    steps:["Cook linguine in salted water. Reserve a cup of pasta water.","Sauté shrimp in olive oil and garlic until pink. Remove.","Add butter, lemon juice, and a splash of pasta water to the pan.","Toss pasta and shrimp together with parmesan and parsley."] },
+  { id:9, name:"Chicken Coconut Curry", time:40, allergens:[], tags:["asian","comfort"],
+    ingredients:[["chicken thighs",1.5,"lb"],["coconut milk",13.5,"oz can"],["onion",1,""],["garlic",3,"cloves"],["ginger",1,"tbsp"],["curry powder",2,"tbsp"],["rice",1.5,"cups"],["bell pepper",1,""],["salt",0.5,"tsp"]],
+    steps:["Cook rice according to package directions.","Brown chicken pieces, then remove.","Sauté onion, garlic, and ginger. Add curry powder and cook 1 minute.","Add coconut milk, pepper, and chicken. Simmer 20 minutes. Serve over rice."] },
+  { id:10, name:"Black Bean Quesadillas", time:20, allergens:["gluten","dairy"], tags:["mexican","quick","kid-friendly"],
+    ingredients:[["flour tortillas",8,""],["black beans",15,"oz can"],["cheddar cheese",2,"cups"],["bell pepper",1,""],["onion",0.5,""],["cumin",0.5,"tsp"],["salsa",0.5,"cup"]],
+    steps:["Sauté pepper and onion with cumin until soft. Mash beans lightly.","Layer cheese, beans, and vegetables on half of each tortilla and fold.","Cook in a dry skillet 2 to 3 minutes per side until crisp and melted.","Cut into wedges and serve with salsa."] },
+  { id:11, name:"Beef and Broccoli Stir-Fry", time:30, allergens:["soy"], tags:["asian","quick"],
+    ingredients:[["beef sirloin",1.5,"lb"],["broccoli",1.5,"lb"],["soy sauce",0.25,"cup"],["garlic",3,"cloves"],["ginger",1,"tsp"],["brown sugar",2,"tbsp"],["cornstarch",1,"tbsp"],["rice",1.5,"cups"],["vegetable oil",2,"tbsp"]],
+    steps:["Slice beef thin. Toss with cornstarch and half the soy sauce.","Sear beef in hot oil in batches. Remove.","Stir-fry broccoli with garlic and ginger 3 to 4 minutes.","Return beef with remaining soy sauce and brown sugar. Serve over rice."] },
+  { id:12, name:"Greek Chicken with Potatoes", time:50, allergens:["dairy"], tags:["mediterranean","sheet-pan"],
+    ingredients:[["chicken thighs",2,"lb"],["potatoes",2,"lb"],["lemon",1,""],["oregano",1,"tsp"],["garlic",3,"cloves"],["olive oil",3,"tbsp"],["feta cheese",4,"oz"],["salt",1,"tsp"],["black pepper",0.25,"tsp"]],
+    steps:["Heat oven to 425°F. Toss potato chunks with oil, salt, and oregano.","Place chicken on top with lemon wedges and garlic.","Roast 40 to 45 minutes until chicken is cooked and potatoes are golden.","Crumble feta over the top before serving."] },
+  { id:13, name:"Peanut Noodle Bowls", time:20, allergens:["gluten","nuts","soy"], tags:["asian","no-cook-ish"],
+    ingredients:[["rice noodles",8,"oz"],["peanut butter",0.5,"cup"],["soy sauce",3,"tbsp"],["lime",2,""],["carrot",2,""],["cucumber",1,""],["green onion",3,""],["garlic",1,"clove"],["honey",2,"tbsp"]],
+    steps:["Cook noodles and rinse with cold water.","Whisk peanut butter, soy sauce, lime, honey, and garlic with a little warm water.","Toss noodles with sauce and top with shredded carrot, cucumber, and green onion."] },
+  { id:14, name:"Loaded Baked Potato Bar", time:60, allergens:["dairy"], tags:["kid-friendly","make-your-own"],
+    ingredients:[["russet potatoes",4,""],["cheddar cheese",1,"cup"],["sour cream",0.5,"cup"],["broccoli",2,"cups"],["green onion",2,""],["butter",2,"tbsp"],["bacon bits",0.5,"cup"],["salt",0.5,"tsp"]],
+    steps:["Bake potatoes at 400°F for about 50 minutes, until tender.","Steam broccoli until bright green.","Set out toppings in bowls and let everyone build their own."] },
+  { id:15, name:"Veggie Lentil Soup", time:45, allergens:[], tags:["healthy","make-ahead","budget"],
+    ingredients:[["lentils",1,"cup"],["carrot",2,""],["celery",2,"stalks"],["onion",1,""],["garlic",2,"cloves"],["diced tomatoes",28,"oz can"],["vegetable broth",6,"cups"],["cumin",1,"tsp"],["spinach",2,"cups"],["salt",1,"tsp"]],
+    steps:["Sauté onion, carrot, and celery in oil until soft.","Add garlic, cumin, lentils, tomatoes, and broth. Simmer 25 minutes.","Stir in spinach until wilted. Season with salt."] },
+  { id:16, name:"Breakfast-for-Dinner Pancakes and Eggs", time:25, allergens:["gluten","dairy","eggs"], tags:["kid-friendly","quick"],
+    ingredients:[["all-purpose flour",2,"cups"],["milk",1.5,"cups"],["egg",2,""],["butter",2,"tbsp"],["baking powder",2,"tsp"],["sugar",1,"tbsp"],["bacon",8,"slices"],["maple syrup",0.5,"cup"]],
+    steps:["Whisk flour, baking powder, sugar, and a pinch of salt.","Whisk milk, eggs, and melted butter, then combine with dry ingredients.","Cook bacon until crisp. Ladle batter onto a hot greased pan and flip when bubbles form.","Serve pancakes with bacon and warm syrup."] },
+  { id:17, name:"Chicken Caesar Wraps", time:20, allergens:["gluten","dairy","eggs","fish"], tags:["quick","lunch-style"],
+    ingredients:[["chicken breast",1,"lb"],["romaine lettuce",1,"head"],["flour tortillas",4,""],["parmesan",0.5,"cup"],["caesar dressing",0.5,"cup"],["cherry tomatoes",1,"cup"]],
+    steps:["Season and cook chicken in a skillet until done. Slice.","Chop romaine and toss with dressing and parmesan.","Fill tortillas with chicken, salad, and tomatoes. Roll tightly and serve."] },
+  { id:18, name:"Veggie Mushroom Stroganoff", time:35, allergens:["gluten","dairy"], tags:["comfort","vegetarian"],
+    ingredients:[["egg noodles",12,"oz"],["mushrooms",12,"oz"],["onion",1,""],["garlic",2,"cloves"],["sour cream",1,"cup"],["vegetable broth",1,"cup"],["butter",2,"tbsp"],["flour",1,"tbsp"],["dried thyme",0.5,"tsp"]],
+    steps:["Cook noodles in salted water and drain.","Sauté sliced mushrooms and onion in butter until browned. Add garlic and thyme.","Stir in flour, then broth. Simmer until thick.","Lower heat, stir in sour cream, and toss with noodles."] }
+];
+
+const state = { allergies: new Set(), likes: [], dislikes: [], people: 4, folders: Object.fromEntries(["Larry","Stacey","Danielle","Brandon","Alyssa"].map(m => [m, { favorites: [], later: [] }])), activeMember: "Alyssa", styles: new Set() };
+try { const s = JSON.parse(localStorage.getItem("dinnerPlanner.folders")); if (s) Object.keys(state.folders).forEach(m => { if (s[m]) state.folders[m] = s[m]; }); } catch (e) {}
+function saveFolders() { try { localStorage.setItem("dinnerPlanner.folders", JSON.stringify(state.folders)); } catch (e) {} }
+
+// Build unique ingredient list for search
+const ALL_INGREDIENTS = [...new Set(RECIPES.flatMap(r => r.ingredients.map(i => i[0])))].sort();
+
+// ---- Allergy chips ----
+const allergyWrap = document.getElementById("allergens");
+ALLERGENS.forEach(a => {
+  const c = document.createElement("span");
+  c.className = "chip";
+  c.textContent = a;
+  c.onclick = () => {
+    state.allergies.has(a) ? state.allergies.delete(a) : state.allergies.add(a);
+    c.classList.toggle("on");
+  };
+  allergyWrap.appendChild(c);
+});
+
+// ---- Searchable pickers ----
+function setupPicker(kind) {
+  const picker = document.querySelector(`.picker input[data-kind="${kind}"]`).parentElement;
+  const input = picker.querySelector("input");
+  const drop = picker.querySelector(".dropdown");
+  const chipsEl = document.getElementById(kind === "like" ? "likeChips" : "dislikeChips");
+  const list = kind === "like" ? state.likes : state.dislikes;
+
+  function addItem(value) {
+    const v = value.trim().toLowerCase();
+    if (!v || list.includes(v)) return;
+    list.push(v);
+    input.value = "";
+    drop.classList.remove("open");
+    renderChips();
+  }
+
+  function renderChips() {
+    chipsEl.innerHTML = "";
+    list.forEach(item => {
+      const c = document.createElement("span");
+      c.className = "chip " + kind;
+      c.innerHTML = `${item} <button class="rm" aria-label="Remove">×</button>`;
+      c.querySelector(".rm").onclick = () => {
+        list.splice(list.indexOf(item), 1);
+        renderChips();
+      };
+      chipsEl.appendChild(c);
+    });
+  }
+
+  function showMatches() {
+    const q = input.value.trim().toLowerCase();
+    drop.innerHTML = "";
+    if (!q) { drop.classList.remove("open"); return; }
+    const matches = ALL_INGREDIENTS.filter(i => i.includes(q) && !list.includes(i)).slice(0, 8);
+    matches.forEach(m => {
+      const d = document.createElement("div");
+      d.textContent = m;
+      d.onmousedown = e => { e.preventDefault(); addItem(m); };
+      drop.appendChild(d);
+    });
+    const exactExists = ALL_INGREDIENTS.includes(q);
+    if (!exactExists) {
+      const d = document.createElement("div");
+      d.className = "new";
+      d.textContent = `Add "${input.value.trim()}" anyway`;
+      d.onmousedown = e => { e.preventDefault(); addItem(input.value); };
+      drop.appendChild(d);
+    }
+    drop.classList.add("open");
+  }
+
+  input.addEventListener("input", showMatches);
+  input.addEventListener("focus", showMatches);
+  input.addEventListener("blur", () => drop.classList.remove("open"));
+  input.addEventListener("keydown", e => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      const first = drop.querySelector("div");
+      if (first && drop.classList.contains("open")) first.onmousedown({ preventDefault(){}, });
+      else addItem(input.value);
+    }
+  });
+}
+// Style tests are based on each recipe's ingredients and tags (approximate, not nutrition data)
+const hasAny = (r, words) => r.ingredients.some(([n]) => words.some(w => n.includes(w)));
+const MEAT = ["chicken","beef","turkey","salmon","shrimp","bacon","sausage","pepperoni","fish"];
+const CARBS = ["pasta","spaghetti","linguine","noodle","rice","tortilla","flour","potato","bean","lentil","pizza dough","sugar","honey","syrup"];
+const STYLE_TESTS = {
+  "Healthy": r => !hasAny(r, ["bacon","butter","sour cream","sugar","honey","pizza dough","caesar"]),
+  "High protein": r => hasAny(r, ["chicken","beef","turkey","salmon","shrimp","egg","lentil","bean","mozzarella"]),
+  "Low carb": r => !hasAny(r, CARBS),
+  "Keto": r => !hasAny(r, [...CARBS, "carrot", "pea"]),
+  "Vegetarian": r => !hasAny(r, MEAT),
+  "Quick (30 min or less)": r => r.time <= 30,
+  "Kid-friendly": r => r.tags.includes("kid-friendly"),
+  "Budget": r => r.tags.includes("budget") || hasAny(r, ["lentil", "bean"]),
+  "Make-ahead": r => r.tags.includes("make-ahead")
+};
+
+const styleWrap = document.getElementById("styles");
+Object.keys(STYLE_TESTS).forEach(name => {
+  const c = document.createElement("span");
+  c.className = "chip";
+  c.textContent = name;
+  c.onclick = () => {
+    state.styles.has(name) ? state.styles.delete(name) : state.styles.add(name);
+    c.classList.toggle("on");
+  };
+  styleWrap.appendChild(c);
+});
+
+setupPicker("like");
+setupPicker("dislike");
+
+function getPeople() { return Math.max(1, parseInt(document.getElementById("people").value) || 4); }
+
+// Returns score, or null if excluded
+function scoreRecipe(r, excludeIds = new Set()) {
+  if (excludeIds.has(r.id)) return null;
+  if (r.allergens.some(a => state.allergies.has(a))) return null;
+  if (![...state.styles].every(s => STYLE_TESTS[s](r))) return null;
+  const names = r.ingredients.map(i => i[0]);
+  if (state.dislikes.some(d => names.some(n => n.includes(d)))) return null;
+  let score = 1;
+  state.likes.forEach(l => {
+    if (names.some(n => n.includes(l)) || r.name.toLowerCase().includes(l) || r.tags.includes(l)) score += 3;
+  });
+  return score;
+}
+
+function eligible(excludeIds) {
+  return RECIPES
+    .map(r => ({ recipe: r, score: scoreRecipe(r, excludeIds) }))
+    .filter(x => x.score !== null);
+}
+
+function weightedPick(items) {
+  const total = items.reduce((s, i) => s + i.score, 0);
+  let roll = Math.random() * total;
+  for (const i of items) { roll -= i.score; if (roll <= 0) return i.recipe; }
+  return items[items.length - 1].recipe;
+}
+
+// ---- Scaling and formatting ----
+const FRACS = [[0,""],[0.125,"⅛"],[0.25,"¼"],[0.333,"⅓"],[0.5,"½"],[0.667,"⅔"],[0.75,"¾"]];
+function fmtQty(q) {
+  const whole = Math.floor(q);
+  const frac = q - whole;
+  let best = null, bestDiff = 1;
+  FRACS.forEach(([v, s]) => { const d = Math.abs(frac - v); if (d < bestDiff) { bestDiff = d; best = s; } });
+  if (bestDiff > 0.06 && frac > 0.03) return q.toFixed(1).replace(/\.0$/, "");
+  if (whole === 0 && best) return best;
+  return whole + (best || "");
+}
+function scaled(qty, people) { return qty * people / 4; }
+function ingredientLine([name, qty, unit], people) {
+  return `${fmtQty(scaled(qty, people))}${unit ? " " + unit : ""} ${name}`.trim();
+}
+
+// ---- Recipe cards and modal ----
+function recipeCard(r) {
+  const div = document.createElement("div");
+  div.className = "meal";
+  div.innerHTML = `<h3>${r.name}</h3>
+    <div class="meta">${r.time} min · serves ${getPeople()}</div>
+    ${r.tags.map(t => `<span class="tag">${t}</span>`).join("")}`;
+  div.onclick = () => showRecipe(r);
+  div.appendChild(actionsFor(r));
+  return div;
+}
+
+function showRecipe(r) {
+  const p = getPeople();
+  const ings = r.ingredients.map(i => `<li>${ingredientLine(i, p)}</li>`).join("");
+  document.getElementById("recipeBody").innerHTML = `
+    <h2 style="font-size:1.3rem">${r.name}</h2>
+    <div class="meta">${r.time} minutes · serves ${p}</div>
+    <h2 style="margin-top:16px">Ingredients</h2>
+    <ul>${ings}</ul>
+    <h2 style="margin-top:16px">Steps</h2>
+    <ol>${r.steps.map(s => `<li style="margin-bottom:6px">${s}</li>`).join("")}</ol>
+    <div class="warn">Contains: ${r.allergens.length ? r.allergens.join(", ") : "none of the listed allergens"}. Double-check labels on packaged ingredients.</div>`;
+  document.getElementById("modal").classList.add("open");
+}
+
+document.getElementById("closeModal").onclick = () => document.getElementById("modal").classList.remove("open");
+document.getElementById("modal").onclick = e => { if (e.target.id === "modal") e.target.classList.remove("open"); };
+
+// ---- Suggestions ----
+let lastShown = [];
+
+function showSuggestions() {
+  const wrap = document.getElementById("suggestions");
+  wrap.innerHTML = "";
+  const pool = eligible(new Set(planIds()));
+  if (pool.length === 0) {
+    wrap.innerHTML = `<div class="empty">No meals fit those rules. Try removing a dislike or allergy.</div>`;
+    lastShown = [];
+    return;
+  }
+  // Prefer meals not shown last time; fall back to the full pool if needed
+  const fresh = pool.filter(x => !lastShown.includes(x.recipe.id));
+  const picks = [];
+  const pickFrom = arr => {
+    let tries = 0;
+    while (picks.length < 3 && arr.length && tries++ < 300) {
+      const r = weightedPick(arr);
+      if (!picks.includes(r)) picks.push(r);
+    }
+  };
+  pickFrom(fresh);
+  pickFrom(pool);
+  lastShown = picks.map(r => r.id);
+  picks.forEach(r => wrap.appendChild(recipeCard(r)));
+}
+
+document.getElementById("suggest").onclick = showSuggestions;
+document.getElementById("refresh").onclick = showSuggestions;
+
+function toggle(list, id) {
+  const arr = state.folders[state.activeMember][list];
+  const i = arr.indexOf(id);
+  if (i >= 0) arr.splice(i, 1); else arr.push(id);
+  saveFolders();
+}
+
+function actionsFor(r) {
+  const acts = document.createElement("div");
+  acts.className = "actions";
+  [["favorites", "♥ Favorite"], ["later", "⏱ Try later"]].forEach(([list, label]) => {
+    const on = state.folders[state.activeMember][list].includes(r.id);
+    const b = document.createElement("button");
+    b.className = "mini" + (on ? " on" : "");
+    b.textContent = on ? "✓ " + label : label;
+    b.onclick = e => {
+      e.stopPropagation();
+      toggle(list, r.id);
+      acts.replaceWith(actionsFor(r));
+      renderSaved();
+    };
+    acts.appendChild(b);
+  });
+  return acts;
+}
+
+function renderSaved() {
+  const wrap = document.getElementById("memberChips");
+  wrap.innerHTML = "";
+  Object.keys(state.folders).forEach(m => {
+    const c = document.createElement("span");
+    c.className = "chip" + (m === state.activeMember ? " on" : "");
+    c.textContent = m;
+    c.onclick = () => { state.activeMember = m; renderSaved(); };
+    wrap.appendChild(c);
+  });
+  const f = state.folders[state.activeMember];
+  document.getElementById("folderTitle").textContent = state.activeMember + "'s folder";
+  fillSaved(document.getElementById("favList"), f.favorites, "favorites");
+  fillSaved(document.getElementById("laterList"), f.later, "later");
+}
+
+function fillSaved(el, ids, list) {
+  el.innerHTML = "";
+  if (!ids.length) { el.innerHTML = `<div class="empty">Nothing saved yet.</div>`; return; }
+  ids.forEach(id => {
+    const r = RECIPES.find(x => x.id === id);
+    const row = document.createElement("div");
+    row.className = "saved-item";
+    row.innerHTML = `<span>${r.name} <span class="meta">${r.time} min</span></span><button class="x" aria-label="Remove">×</button>`;
+    row.querySelector("span").onclick = () => showRecipe(r);
+    row.querySelector(".x").onclick = () => { toggle(list, id); renderSaved(); };
+    el.appendChild(row);
+  });
+}
+
+renderSaved();
+
+// ---- Weekly plan ----
+let plan = Array(7).fill(null);
+function planIds() { return plan.filter(Boolean).map(r => r.id); }
+
+function renderPlan() {
+  const wrap = document.getElementById("week");
+  wrap.innerHTML = "";
+  const days = ["Mon","Tue","Wed","Thu","Fri","Sat","Sun"];
+  let any = false;
+  days.forEach((d, i) => {
+    const r = plan[i];
+    if (r) any = true;
+    const row = document.createElement("div");
+    row.className = "day";
+    row.innerHTML = `<b>${d}</b><span class="name">${r ? r.name : '<span class="meta">Empty</span>'}</span>`;
+    if (r) {
+      row.querySelector(".name").onclick = () => showRecipe(r);
+      const x = document.createElement("button");
+      x.className = "x";
+      x.title = "Swap for another dinner";
+      x.textContent = "↻";
+      x.onclick = () => {
+        plan[i] = null;
+        const pool = eligible(new Set(planIds()));
+        if (pool.length) plan[i] = weightedPick(pool);
+        renderPlan();
+      };
+      row.appendChild(x);
+    }
+    wrap.appendChild(row);
+  });
+  if (!any) wrap.innerHTML = `<div class="empty">Click "Plan my week" to fill in seven dinners.</div>`;
+  renderGrocery();
+}
+
+function renderGrocery() {
+  const p = getPeople();
+  const totals = new Map(); // key: name|unit
+  plan.filter(Boolean).forEach(r => r.ingredients.forEach(([name, qty, unit]) => {
+    const key = name + "|" + unit;
+    const prev = totals.get(key) || { name, unit, qty: 0 };
+    prev.qty += scaled(qty, p);
+    totals.set(key, prev);
+  }));
+  const wrap = document.getElementById("groc-wrap");
+  const list = document.getElementById("groc");
+  if (totals.size === 0) { wrap.style.display = "none"; return; }
+  wrap.style.display = "block";
+  list.innerHTML = [...totals.values()]
+    .sort((a, b) => a.name.localeCompare(b.name))
+    .map(t => `<li>${fmtQty(t.qty)}${t.unit ? " " + t.unit : ""} ${t.name}</li>`)
+    .join("");
+}
+
+document.getElementById("plan").onclick = () => {
+  plan = Array(7).fill(null);
+  for (let i = 0; i < 7; i++) {
+    const pool = eligible(new Set(planIds()));
+    if (pool.length === 0) break;
+    plan[i] = weightedPick(pool);
+  }
+  if (plan.every(p => !p)) {
+    document.getElementById("week").innerHTML = `<div class="empty">No meals fit those rules. Try removing a dislike or allergy.</div>`;
+    document.getElementById("groc-wrap").style.display = "none";
+    return;
+  }
+  renderPlan();
+  document.getElementById("suggest").click();
+};
+
+document.getElementById("people").addEventListener("change", () => {
+  renderPlan();
+});
+</script>
+</body>
+</html>
